@@ -31,6 +31,12 @@ jobs:
         run: |
           set -o pipefail
           poetry run pytest tests --junitxml=pytest.xml --cov-report=term-missing:skip-covered --cov=custom_components/toyota | tee pytest-coverage.txt
+      - name: "⚙️ Set up Node.js"
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: "🚀 Run dashboard card tests"
+        run: node --test tests/frontend/*.test.js
       - name: "⬆️ Archive pytest junitxml results"
         uses: actions/upload-artifact@v7
         with:

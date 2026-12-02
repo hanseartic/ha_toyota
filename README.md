@@ -284,8 +284,63 @@ through `sun`) and `start_time`; `startEnd` also requires `end_time`, while
 `startOnly` must omit it. Update replaces the complete schedule; update and
 delete require the `schedule_id` shown in the charging schedules sensor.
 Times use the vehicle's local schedule time. Toyota's acknowledgement does
-not confirm the vehicle applied the change: check the sensor or MyToyota app
-before retrying, especially after a timeout.
+not confirm the vehicle applied the change. After an accepted schedule action,
+the integration immediately starts a fresh coordinator read rather than waiting
+for the polling interval. The updated sensor and synchronized helpers reflect
+what Toyota reports, which may still take time to change. Check the sensor or
+MyToyota app before retrying, especially after a timeout.
+The charging schedules sensor's `last_successful_fetch` attribute identifies
+the latest successful read containing schedule data.
+
+#### Synchronizing to Home Assistant schedules
+
+The integration's options include an off-by-default switch to synchronize
+charging schedules into native Home Assistant Schedule helpers. Each vehicle
+schedule gets its own helper. Synchronization is one-way: editing a helper
+does not change the vehicle, and the next synchronization overwrites the
+helper's schedule. Turning the option off deletes the helpers created by the
+integration; removing a schedule from the vehicle deletes its helper.
+
+A start-only schedule is represented by a 24-hour window starting at the
+vehicle's configured time. Each time block has `start_only` and `disabled`
+boolean additional data. Disabled vehicle schedules still appear in the helper,
+so automations must check `disabled` rather than treating an active block as
+an enabled charging schedule. Synchronization uses Home Assistant's internal
+schedule storage interface, which may change between Home Assistant releases.
+
+#### Charging schedules dashboard card
+
+The integration includes a custom Lovelace card for viewing, creating, editing
+and deleting recurring schedules. The card sends the same actions described
+above; it does not change one-day charging times. Editing replaces the selected
+schedule with its form, while new schedules are added below the list.
+
+After restarting Home Assistant with the integration installed, the card's
+JavaScript resource is registered automatically for UI-managed dashboard
+resources. If dashboard resources are managed in YAML instead, add this to the
+existing `lovelace.resources` in `configuration.yaml`:
+
+```yaml
+lovelace:
+  resources:
+    - url: /toyota_static/toyota-charging-schedules-card.js
+      type: module
+```
+
+In dashboard edit mode, add **Toyota charging schedules** and select the
+vehicle's charging schedules sensor. The card finds its device automatically.
+To configure the card in YAML instead:
+
+```yaml
+type: custom:toyota-charging-schedules-card
+entity: sensor.your_car_charging_schedules
+```
+
+An optional `device_id` can be specified explicitly; it must match the
+sensor's registered device. The device ID is the final part of the URL on the
+vehicle's device page under **Settings → Devices & services → Toyota**. The
+integration leaves the resource in place if it is removed; remove it manually
+if it is no longer needed.
 
 ### Smart status refresh
 

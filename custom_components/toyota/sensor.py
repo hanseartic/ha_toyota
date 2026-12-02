@@ -730,6 +730,7 @@ class ToyotaSensor(ToyotaBaseEntity, SensorEntity):
         self.description = description
         self._attr_native_unit_of_measurement = native_unit
         self._attr_suggested_unit_of_measurement = suggested_unit
+        self._schedule_last_fetched: datetime | None = None
 
     @property
     def native_value(self) -> StateType:
@@ -739,7 +740,18 @@ class ToyotaSensor(ToyotaBaseEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return the attributes of the sensor."""
-        return self.description.attributes_fn(self.vehicle)
+        attributes = self.description.attributes_fn(self.vehicle)
+        if self.description.key != "charging_schedules" or attributes is None:
+            return attributes
+        data = self._vehicle_data()
+        if (
+            data
+            and not data.get("is_cached")
+            and data.get("is_schedule_fresh")
+            and data.get("last_successful_fetch") is not None
+        ):
+            self._schedule_last_fetched = data["last_successful_fetch"]
+        return {**attributes, "last_successful_fetch": self._schedule_last_fetched}
 
 
 LAST_SUCCESSFUL_FETCH_ENTITY_DESCRIPTION = SensorEntityDescription(

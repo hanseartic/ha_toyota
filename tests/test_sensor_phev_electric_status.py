@@ -10,8 +10,14 @@ valid data was available.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import Mock
 
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.toyota.const import DOMAIN
 from custom_components.toyota.sensor import create_sensor_configurations
 
 _ELECTRIC_STATUS_SENSOR_KEYS = (
@@ -119,3 +125,44 @@ def test_charging_schedule_sensor_distinguishes_empty_from_missing():
     }
     assert CHARGING_SCHEDULES_ENTITY_DESCRIPTION.value_fn(missing_vehicle) is None
     assert CHARGING_SCHEDULES_ENTITY_DESCRIPTION.attributes_fn(missing_vehicle) is None
+
+
+def test_schedule_sensor_fetch_marker_advances_only_for_fresh_schedule_data(hass):
+    from custom_components.toyota.sensor import (
+        CHARGING_SCHEDULES_ENTITY_DESCRIPTION,
+        ToyotaSensor,
+    )
+
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="sensor-marker")
+    entry.add_to_hass(hass)
+    vehicle = SimpleNamespace(
+        vin="VIN1",
+        alias="Car",
+        _vehicle_info=SimpleNamespace(brand="T", car_model_name="Test"),
+        electric_status=SimpleNamespace(charging_schedules=[]),
+    )
+    now = datetime.now(UTC)
+    data = {
+        "data": vehicle,
+        "statistics": None,
+        "metric_values": True,
+        "is_cached": False,
+        "is_schedule_fresh": True,
+        "last_successful_fetch": now,
+    }
+    coordinator = DataUpdateCoordinator(hass, Mock(), name="test", config_entry=entry)
+    coordinator.data = [data]
+    sensor = ToyotaSensor(
+        coordinator, entry.entry_id, 0, CHARGING_SCHEDULES_ENTITY_DESCRIPTION, None, None
+    )
+    assert sensor.extra_state_attributes["last_successful_fetch"] == now
+    coordinator.data = [
+        data | {"is_schedule_fresh": False, "last_successful_fetch": now + timedelta(minutes=1)}
+    ]
+    assert sensor.extra_state_attributes["last_successful_fetch"] == now
+    coordinator.data = [
+        data | {"is_cached": True, "last_successful_fetch": now + timedelta(minutes=2)}
+    ]
+    assert sensor.extra_state_attributes["last_successful_fetch"] == now
+    coordinator.data = [data | {"last_successful_fetch": now + timedelta(minutes=3)}]
+    assert sensor.extra_state_attributes["last_successful_fetch"] == now + timedelta(minutes=3)

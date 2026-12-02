@@ -29,7 +29,8 @@
           "failed_wake_threshold": "Marcar como inaccesible tras N despertares fallidos",
           "max_cache_age_minutes": "Actualizar la caché de estado si es más antigua que",
           "post_count_per_stop": "POST de despertar por evento de parada",
-          "max_recent_trips": "Viajes recientes a mantener en caché (0 = desactivado)"
+          "max_recent_trips": "Viajes recientes a mantener en caché (0 = desactivado)",
+          "sync_charging_schedules": "Sincronizar horarios de carga con Home Assistant"
         },
         "data_description": {
           "polling_interval_minutes": "Con qué frecuencia la integración consulta a Toyota para obtener datos actualizados (0-1440 minutos; por defecto 6; 0 = desactiva el sondeo automático, usa solo los servicios/botones de actualización manual). Valores más bajos pueden alcanzar los límites de frecuencia.",
@@ -39,7 +40,8 @@
           "failed_wake_threshold": "Si un vehículo deja de responder a las solicitudes de despertar este número de veces consecutivas, se marca como inaccesible por VIN hasta que muestre alguna señal de actividad (evento de conducción, actualización desde una app externa, llamada de servicio manual). Por defecto 3.",
           "max_cache_age_minutes": "Antigüedad máxima aceptable de los datos de estado en caché antes de emitir una nueva solicitud GET (5-180 minutos; por defecto 30). Nota: esto controla solo el endpoint /v1/global/remote/status, que transporta el estado de puertas, ventanas, cerraduras y capó. El resto de datos (kilometraje, combustible, ubicación, etc.) se obtienen en cada ciclo de forma independiente.",
           "post_count_per_stop": "Cuántos POST de despertar enviar cuando se detecta que el vehículo acaba de detenerse, uno por ciclo del coordinador. 1 = un único POST. 2 (por defecto) = un POST adicional en el siguiente ciclo, que normalmente capta cambios de estado realizados poco después de detenerse (cerrar las puertas, abrir el maletero, etc.) - esos eventos activan nuevos informes del módem que el bucle de sondeo del segundo POST detecta. Valores más altos rara vez ayudan y consumen más batería de 12V.",
-          "max_recent_trips": "Rellena un sensor 'Viajes recientes' por vehículo con los últimos N viajes (puntos de la ruta + estadísticas por viaje), adecuado para tarjetas personalizadas de journey-viewer. 0 (por defecto) desactiva por completo la obtención automática (sin llamadas adicionales a la API). 1-20 activa la obtención automática en eventos de parada; la caché sobrevive a un reinicio de HA. El servicio toyota.refresh_recent_trips y el botón por vehículo 'Actualizar viajes recientes' funcionan independientemente de este ajuste, por lo que puedes mantener desactivada la obtención automática y disparar las obtenciones mediante automatizaciones diarias."
+          "max_recent_trips": "Rellena un sensor 'Viajes recientes' por vehículo con los últimos N viajes (puntos de la ruta + estadísticas por viaje), adecuado para tarjetas personalizadas de journey-viewer. 0 (por defecto) desactiva por completo la obtención automática (sin llamadas adicionales a la API). 1-20 activa la obtención automática en eventos de parada; la caché sobrevive a un reinicio de HA. El servicio toyota.refresh_recent_trips y el botón por vehículo 'Actualizar viajes recientes' funcionan independientemente de este ajuste, por lo que puedes mantener desactivada la obtención automática y disparar las obtenciones mediante automatizaciones diarias.",
+          "sync_charging_schedules": "Al activarlo, se crea un asistente Schedule de Home Assistant para cada horario de carga de cada vehículo. La sincronización es unidireccional, del coche a Home Assistant. Los cambios realizados en un asistente se sobrescriben en la siguiente sincronización. Al desactivar esta opción se eliminan los asistentes; también se elimina un asistente cuando se quita del coche el horario correspondiente."
         }
       }
     }

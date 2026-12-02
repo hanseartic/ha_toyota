@@ -37,6 +37,7 @@ from .const import (
     CONF_POLLING_INTERVAL_MINUTES,
     CONF_POST_COUNT_PER_STOP,
     CONF_RETAIN_ON_TRANSIENT_FAILURE,
+    CONF_SYNC_CHARGING_SCHEDULES,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DEFAULT_AUTO_DISABLED_STATUS_REFRESH,
@@ -48,6 +49,7 @@ from .const import (
     DEFAULT_POLLING_INTERVAL_MINUTES,
     DEFAULT_POST_COUNT_PER_STOP,
     DEFAULT_RETAIN_ON_TRANSIENT_FAILURE,
+    DEFAULT_SYNC_CHARGING_SCHEDULES,
     DOMAIN,
     PLATFORMS,
     STARTUP_MESSAGE,
@@ -126,6 +128,7 @@ if TYPE_CHECKING:
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
+    from homeassistant.helpers.typing import ConfigType
     from pytoyoda.models.endpoints.refresh_status import RefreshStatusResponseModel
     from pytoyoda.models.summary import Summary
     from pytoyoda.models.vehicle import Vehicle
@@ -158,6 +161,8 @@ class VehicleData(TypedDict):
     # True when this poll's data is a cached fallback because the live fetch
     # failed. Used by downstream sensors as a diagnostic.
     is_cached: bool
+    # False if a partially failed vehicle update may have left schedules stale.
+    is_schedule_fresh: bool
 
 
 class _FleetFetchShortCircuit(Exception):  # noqa: N818
@@ -209,6 +214,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
+    """Register resources shared by all Toyota config entries."""
+    from .dashboard import async_register_card  # noqa: PLC0415
+
+    await async_register_card(hass)
+    return True
+
+
 async def async_setup_entry(  # pylint: disable=too-many-statements # noqa: PLR0915, C901
     hass: HomeAssistant, entry: ConfigEntry
 ) -> bool:
@@ -216,6 +229,13 @@ async def async_setup_entry(  # pylint: disable=too-many-statements # noqa: PLR0
     if hass.data.get(DOMAIN) is None:
         hass.data.setdefault(DOMAIN, {})
         _LOGGER.info(STARTUP_MESSAGE)
+
+    from .schedule_sync_lifecycle import (  # noqa: PLC0415
+        async_prepare_schedule_sync,
+        async_start_schedule_sync,
+    )
+
+    schedule_sync = await async_prepare_schedule_sync(hass, entry)
 
     email = entry.data[CONF_EMAIL]
     password = entry.data[CONF_PASSWORD]
@@ -396,6 +416,7 @@ async def async_setup_entry(  # pylint: disable=too-many-statements # noqa: PLR0
             last_error_time=err[0] if err else None,
             last_error_code=err[1] if err else None,
             is_cached=True,
+            is_schedule_fresh=False,
         )
 
     def _rebuild_persisted_vehicles(code: str) -> list[Vehicle] | None:
@@ -806,12 +827,14 @@ async def async_setup_entry(  # pylint: disable=too-many-statements # noqa: PLR0
         # (or other endpoint) HTTP 500 surfaces here as a ToyotaApiError/
         # ToyotaInternalError - swallow it so a single bad endpoint doesn't fail
         # the whole refresh; the rest of the snapshot still builds from cache.
+        schedule_fresh = True
         try:
             await asyncio.wait_for(
                 _call_tagged("vehicle.update", vin, vehicle.update(skip=["status"])),
                 STATUS_FETCH_BUDGET_S,
             )
         except (ToyotaApiError, ToyotaInternalError) as ex:
+            schedule_fresh = False
             _LOGGER.warning(
                 "vehicle.update partial failure for vin=...%s (%s), continuing",
                 (vin or "")[-6:],
@@ -968,6 +991,7 @@ async def async_setup_entry(  # pylint: disable=too-many-statements # noqa: PLR0
             last_error_time=err[0] if err else None,
             last_error_code=err[1] if err else None,
             is_cached=False,
+            is_schedule_fresh=schedule_fresh,
         )
 
     async def _fetch_vehicle_list() -> list[Vehicle]:
@@ -1090,6 +1114,7 @@ async def async_setup_entry(  # pylint: disable=too-many-statements # noqa: PLR0
                 last_error_time=dt_util.now(),
                 last_error_code=code,
                 is_cached=False,
+                is_schedule_fresh=False,
             )
         return vehicle_data
 
@@ -1203,6 +1228,7 @@ async def async_setup_entry(  # pylint: disable=too-many-statements # noqa: PLR0
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     await _async_register_services(hass)
+    await async_start_schedule_sync(hass, entry, coordinator, schedule_sync)
 
     return True
 
@@ -1647,6 +1673,22 @@ async def _async_register_trips_services(hass: HomeAssistant) -> None:  # noqa: 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload the integration when options change so the new toggle takes effect."""
     await hass.config_entries.async_reload(entry.entry_id)
+    if not entry.options.get(
+        CONF_SYNC_CHARGING_SCHEDULES, DEFAULT_SYNC_CHARGING_SCHEDULES
+    ):
+        from .schedule_sync_lifecycle import (  # noqa: PLC0415
+            async_prepare_schedule_sync,
+        )
+
+        await async_prepare_schedule_sync(hass, entry)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove synchronized helpers when the integration entry is deleted."""
+    from .schedule_sync import ScheduleSync  # noqa: PLC0415
+
+    sync = ScheduleSync(hass, entry.entry_id)
+    await sync.async_clear()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

@@ -30,6 +30,7 @@ from .const import (
     CONF_POLLING_INTERVAL_MINUTES,
     CONF_POST_COUNT_PER_STOP,
     CONF_RETAIN_ON_TRANSIENT_FAILURE,
+    CONF_SYNC_CHARGING_SCHEDULES,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DEFAULT_ENABLE_STATUS_REFRESH,
@@ -40,6 +41,7 @@ from .const import (
     DEFAULT_POLLING_INTERVAL_MINUTES,
     DEFAULT_POST_COUNT_PER_STOP,
     DEFAULT_RETAIN_ON_TRANSIENT_FAILURE,
+    DEFAULT_SYNC_CHARGING_SCHEDULES,
     DOMAIN,
     MAX_POLLING_INTERVAL_MINUTES,
     MAX_RECENT_TRIPS_LIMIT,
@@ -251,6 +253,13 @@ class ToyotaOptionsFlow(config_entries.OptionsFlow):
                         default=opts.get(
                             CONF_RETAIN_ON_TRANSIENT_FAILURE,
                             DEFAULT_RETAIN_ON_TRANSIENT_FAILURE,
+                        ),
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_SYNC_CHARGING_SCHEDULES,
+                        default=opts.get(
+                            CONF_SYNC_CHARGING_SCHEDULES,
+                            DEFAULT_SYNC_CHARGING_SCHEDULES,
                         ),
                     ): selector.BooleanSelector(),
                     vol.Required(

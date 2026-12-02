@@ -117,6 +117,41 @@ async def _noop_summary(self):
     return
 
 
+async def test_partial_vehicle_update_marks_schedules_as_not_fresh(hass, monkeypatch):
+    """A degraded update must not overwrite previously synchronized helpers."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            "email": "test@example.com",
+            "password": "password",
+            CONF_METRIC_VALUES: True,
+        },
+        entry_id="partial_schedule_test",
+    )
+    entry.add_to_hass(hass)
+    vehicle = _vehicle_from_payload(_vehicle_guid_payload())
+    monkeypatch.setattr(
+        "custom_components.toyota.MyT", _fake_client_factory([vehicle])
+    )
+    monkeypatch.setattr("custom_components.toyota.decide", _serve_from_cache_decision)
+    monkeypatch.setattr("custom_components.toyota._async_register_services", AsyncMock())
+    monkeypatch.setattr(hass.config_entries, "async_forward_entry_setups", AsyncMock())
+
+    async def fail_update(self, **_kwargs):
+        raise ToyotaApiError("Request Failed. 500, boom")
+
+    monkeypatch.setattr(Vehicle, "update", fail_update)
+    for name in (
+        "get_current_day_summary",
+        "get_current_week_summary",
+        "get_current_month_summary",
+        "get_current_year_summary",
+    ):
+        monkeypatch.setattr(Vehicle, name, _noop_summary)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert hass.data[DOMAIN][entry.entry_id].data[0]["is_schedule_fresh"] is False
+
+
 @pytest.mark.asyncio
 async def test_vehicle_list_store_round_trip_rebuilds_real_vehicle(hass):
     """Saved GUID payloads should rebuild real Vehicle objects with capabilities."""

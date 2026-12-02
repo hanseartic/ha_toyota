@@ -1,16 +1,21 @@
 """Tests for recurring charging schedule actions."""
 
 import asyncio
+import logging
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.toyota.charging_schedule import async_register_schedule_services
 from custom_components.toyota.const import DOMAIN
+from custom_components.toyota.schedule_sync import ScheduleSync
+from custom_components.toyota.sensor import _charging_schedule_attributes
 
 VIN = "TESTVIN123"
 
@@ -29,7 +34,7 @@ async def setup_actions(hass):
         delete_charging_schedule=AsyncMock(return_value=response),
     )
     coordinator = SimpleNamespace(
-        data=[{"data": vehicle}], async_request_refresh=AsyncMock()
+        data=[{"data": vehicle}], async_refresh=AsyncMock()
     )
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     device = dr.async_get(hass).async_get_or_create(
@@ -75,7 +80,7 @@ async def test_create_and_update_schedule(hass, setup_actions):
     assert request.enabled is False
     assert request.end_time is None
     await hass.async_block_till_done()
-    assert coordinator.async_request_refresh.await_count == 2
+    assert coordinator.async_refresh.await_count == 2
 
 
 async def test_delete_schedule(hass, setup_actions):
@@ -86,7 +91,88 @@ async def test_delete_schedule(hass, setup_actions):
     )
     vehicle.delete_charging_schedule.assert_awaited_once_with(3)
     await hass.async_block_till_done()
-    coordinator.async_request_refresh.assert_awaited_once()
+    coordinator.async_refresh.assert_awaited_once()
+
+
+async def test_schedule_change_refreshes_sensor_and_helpers_without_debounce(
+    hass, setup_actions
+):
+    """A recent refresh must not delay the read after a confirmed write."""
+    vehicle, _, device_id = setup_actions
+    schedule = SimpleNamespace(
+        id=1,
+        enabled=True,
+        type="startOnly",
+        start_time=SimpleNamespace(hour=22, minute=0),
+        end_time=None,
+        days=SimpleNamespace(mon=1, tue=0, wed=0, thu=0, fri=0, sat=0, sun=0),
+    )
+    vehicle.electric_status = SimpleNamespace(charging_schedules=[schedule])
+    refreshes = 0
+    reported_enabled = True
+
+    async def fetch():
+        nonlocal refreshes
+        refreshes += 1
+        schedule.enabled = reported_enabled
+        return [
+            {
+                "data": vehicle,
+                "last_successful_fetch": datetime.now(UTC),
+                "is_cached": False,
+                "is_schedule_fresh": True,
+            }
+        ]
+
+    coordinator = DataUpdateCoordinator(
+        hass,
+        logging.getLogger(__name__),
+        config_entry=hass.config_entries.async_get_entry("test-schedules"),
+        name="schedule-refresh-test",
+        update_method=fetch,
+        update_interval=timedelta(hours=1),
+    )
+    sync = ScheduleSync(hass, "test-schedules")
+    await sync.async_setup()
+    observed = []
+    pending = []
+
+    def updated():
+        observed.append(_charging_schedule_attributes(coordinator.data[0]["data"]))
+        pending.append(hass.async_create_task(sync.async_sync(coordinator.data)))
+
+    unsubscribe = coordinator.async_add_listener(updated)
+    hass.data[DOMAIN]["test-schedules"] = coordinator
+    try:
+        await coordinator.async_request_refresh()
+        await hass.async_block_till_done()
+        assert refreshes == 1
+        assert observed[-1]["schedules"][0]["enabled"] is True
+
+        async def change_schedule(*_args):
+            nonlocal reported_enabled
+            reported_enabled = False
+            return SimpleNamespace(
+                payload=SimpleNamespace(return_code="000000"),
+                code=200,
+                status="success",
+                errors=None,
+            )
+
+        vehicle.update_charging_schedule.side_effect = change_schedule
+        await hass.services.async_call(
+            DOMAIN,
+            "update_charging_schedule",
+            _settings(device_id) | {"schedule_id": 1, "enabled": False},
+            blocking=True,
+        )
+        await hass.async_block_till_done()
+        assert refreshes == 2
+        assert observed[-1]["schedules"][0]["enabled"] is False
+        assert sync._collection.async_items()[0]["monday"][0]["data"]["disabled"]
+    finally:
+        unsubscribe()
+        await sync.async_clear()
 
 
 @pytest.mark.parametrize(
@@ -132,7 +218,7 @@ async def test_rejected_command_is_reported_without_refresh(hass, setup_actions)
         await hass.services.async_call(
             DOMAIN, "create_charging_schedule", _settings(device_id), blocking=True
         )
-    coordinator.async_request_refresh.assert_not_awaited()
+    coordinator.async_refresh.assert_not_awaited()
 
 
 async def test_missing_acknowledgement_is_uncertain(hass, setup_actions):
@@ -144,7 +230,7 @@ async def test_missing_acknowledgement_is_uncertain(hass, setup_actions):
             {"device_id": device_id, "schedule_id": 3}, blocking=True
         )
     vehicle.delete_charging_schedule.assert_awaited_once()
-    coordinator.async_request_refresh.assert_not_awaited()
+    coordinator.async_refresh.assert_not_awaited()
 
 
 async def test_transport_error_is_explicit_and_never_retried(hass, setup_actions):
@@ -156,7 +242,7 @@ async def test_transport_error_is_explicit_and_never_retried(hass, setup_actions
             {"device_id": device_id, "schedule_id": 3}, blocking=True
         )
     vehicle.delete_charging_schedule.assert_awaited_once()
-    coordinator.async_request_refresh.assert_not_awaited()
+    coordinator.async_refresh.assert_not_awaited()
 
 
 async def test_unavailable_library_action_is_explicit(hass, setup_actions):

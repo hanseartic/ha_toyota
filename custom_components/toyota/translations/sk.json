@@ -29,7 +29,8 @@
           "failed_wake_threshold": "Označiť ako nedostupné po N neúspešných zobudeniach",
           "max_cache_age_minutes": "Aktualizovať vyrovnávaciu pamäť stavu, ak je staršia ako",
           "post_count_per_stop": "Počet POST požiadaviek na zobudenie pri zastavení",
-          "max_recent_trips": "Počet nedávnych jázd v vyrovnávacej pamäti (0 = vypnuté)"
+          "max_recent_trips": "Počet nedávnych jázd v vyrovnávacej pamäti (0 = vypnuté)",
+          "sync_charging_schedules": "Synchronizovať plány nabíjania s Home Assistantom"
         },
         "data_description": {
           "polling_interval_minutes": "Ako často integrácia zisťuje nové údaje od Toyoty (0 - 1440 minút; predvolené 6; 0 = vypne automatické zisťovanie, použijú sa iba manuálne služby/tlačidlá na aktualizáciu). Nižšie hodnoty môžu naraziť na limity požiadaviek.",
@@ -39,7 +40,8 @@
           "failed_wake_threshold": "Ak vozidlo prestane odpovedať na požiadavky o zobudenie toľkokrát po sebe, je pre dané VIN označené ako nedostupné, kým nevykáže akýkoľvek náznak aktivity (jazda, externá aktualizácia z aplikácie, manuálne vyvolanie služby). Predvolené 3.",
           "max_cache_age_minutes": "Maximálny prijateľný vek uložených údajov o stave predtým, ako sa vyžiada nová GET požiadavka (5 - 180 minút; predvolené 30). Poznámka: toto ovláda iba koncový bod /v1/global/remote/status, ktorý prenáša stav dverí, okien, zámkov a kapoty. Ostatné údaje (počítadlo kilometrov, palivo, poloha atď.) sa načítavajú v každom cykle nezávisle.",
           "post_count_per_stop": "Koľko POST požiadaviek na zobudenie sa odošle, keď je vozidlo zistené ako práve zastavené, jedna na cyklus koordinátora. 1 = jedna POST požiadavka. 2 (predvolené) = ďalšia POST požiadavka v nasledujúcom cykle, ktorá obvykle zachytí stav, ktorý užívateľ zmení krátko po zastavení (zamknutie dverí, otvorenie kufra atď.) - tieto udalosti vyvolajú nové hlásenia modemu, ktoré zachytí opytovacia slučka druhej POST požiadavky. Vyššie hodnoty zvyčajne nepomáhajú a zbytočne zaťažujú 12V batériu.",
-          "max_recent_trips": "Naplní senzor „Nedávne jazdy“ pre každé vozidlo posledných N jázd (body trasy + štatistiky jednotlivých jázd), vhodné pre vlastné karty na zobrazenie jázd. 0 (predvolené) úplne vypne automatické načítanie (žiadne ďalšie API požiadavky). 1 - 20 zapne automatické načítanie pri zastavení; vyrovnávacia pamäť prežije reštart HA. Služba toyota.refresh_recent_trips a tlačidlo „Aktualizovať nedávne jazdy“ pre každé vozidlo funguje bez ohľadu na toto nastavenie, takže automatické načítanie môžete ponechať vypnuté a spúšťať aktualizácie pomocou denných automatizácií."
+          "max_recent_trips": "Naplní senzor „Nedávne jazdy“ pre každé vozidlo posledných N jázd (body trasy + štatistiky jednotlivých jázd), vhodné pre vlastné karty na zobrazenie jázd. 0 (predvolené) úplne vypne automatické načítanie (žiadne ďalšie API požiadavky). 1 - 20 zapne automatické načítanie pri zastavení; vyrovnávacia pamäť prežije reštart HA. Služba toyota.refresh_recent_trips a tlačidlo „Aktualizovať nedávne jazdy“ pre každé vozidlo funguje bez ohľadu na toto nastavenie, takže automatické načítanie môžete ponechať vypnuté a spúšťať aktualizácie pomocou denných automatizácií.",
+          "sync_charging_schedules": "Po zapnutí sa pre každý plán nabíjania každého vozidla vytvorí pomocník Schedule v Home Assistante. Synchronizácia prebieha iba jedným smerom, z auta do Home Assistantu. Zmeny pomocníka sa pri ďalšej synchronizácii prepíšu. Vypnutím tejto možnosti sa pomocníci odstránia; pomocník sa odstráni aj po odstránení príslušného plánu z auta."
         }
       }
     }

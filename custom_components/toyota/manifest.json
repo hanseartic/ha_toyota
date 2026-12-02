@@ -1,7 +1,8 @@
 {
   "domain": "toyota",
   "name": "Toyota EU community integration",
-  "after_dependencies": ["cloud", "http"],
+  "after_dependencies": ["cloud"],
+  "dependencies": ["http", "lovelace"],
   "codeowners": ["@deejay1", "@CM000n"],
   "config_flow": true,
   "documentation": "https://github.com/pytoyoda/ha_toyota",

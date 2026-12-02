@@ -187,7 +187,9 @@ async def _handle_schedule_service(hass: HomeAssistant, call: ServiceCall) -> No
                 else "Toyota rejected the schedule request"
             )
             raise HomeAssistantError(msg)
-        hass.async_create_task(coordinator.async_request_refresh())
+        # A confirmed write must not wait for the coordinator's request
+        # debouncer; async_refresh still serializes with any in-flight refresh.
+        hass.async_create_task(coordinator.async_refresh())
 
 
 async def async_register_schedule_services(hass: HomeAssistant) -> None:

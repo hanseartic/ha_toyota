@@ -53,6 +53,8 @@ CONF_METRIC_VALUES = "use_metric_values"
 # flipping entities to unavailable. Off by default for backward compatibility.
 CONF_RETAIN_ON_TRANSIENT_FAILURE = "retain_on_transient_failure"
 DEFAULT_RETAIN_ON_TRANSIENT_FAILURE = False
+CONF_SYNC_CHARGING_SCHEDULES = "sync_charging_schedules"
+DEFAULT_SYNC_CHARGING_SCHEDULES = False
 
 # Smart status refresh strategy. POSTs /v1/global/remote/refresh-status to
 # wake the car's modem before reading /status, mimicking the Toyota mobile

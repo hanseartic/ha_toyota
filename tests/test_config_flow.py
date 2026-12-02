@@ -15,6 +15,7 @@ from custom_components.toyota.const import (
     CONF_ENABLE_STATUS_REFRESH,
     CONF_MAX_RECENT_TRIPS,
     CONF_METRIC_VALUES,
+    CONF_SYNC_CHARGING_SCHEDULES,
     DOMAIN,
 )
 
@@ -185,6 +186,49 @@ async def test_options_flow_shows_form_with_current_values(hass) -> None:
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
+    assert isinstance(
+        result["data_schema"].schema[CONF_SYNC_CHARGING_SCHEDULES],
+        BooleanSelector,
+    )
+    sync_key = next(
+        key
+        for key in result["data_schema"].schema
+        if key == CONF_SYNC_CHARGING_SCHEDULES
+    )
+    assert sync_key.default() is False
+
+
+async def test_options_flow_saves_charging_schedule_sync_option(hass) -> None:
+    """The charging schedule sync option must be persisted when enabled."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_BRAND: "toyota",
+            CONF_EMAIL: "user@example.com",
+            CONF_PASSWORD: "password",
+            CONF_METRIC_VALUES: True,
+        },
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            "polling_interval_minutes": 6,
+            "retain_on_transient_failure": False,
+            CONF_SYNC_CHARGING_SCHEDULES: True,
+            CONF_ENABLE_STATUS_REFRESH: True,
+            "idle_wake_hours": 0,
+            "failed_wake_threshold": 3,
+            "max_cache_age_minutes": 30,
+            "post_count_per_stop": 2,
+            CONF_MAX_RECENT_TRIPS: 1,
+        },
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_SYNC_CHARGING_SCHEDULES] is True
 
 
 async def test_options_flow_reenabling_status_refresh_clears_auto_disable(
